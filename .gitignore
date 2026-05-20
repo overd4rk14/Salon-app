@@ -1,0 +1,13 @@
+node_modules/
+.env
+npm-debug.log*
+.DS_Store
+coverage/
+.nyc_output/
+*.log
+
+# Uploaded media (keep folders, ignore contents)
+public/uploads/services/*
+!public/uploads/services/.gitkeep
+public/uploads/masters/*
+!public/uploads/masters/.gitkeep
