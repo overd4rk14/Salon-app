@@ -1,62 +1,19 @@
-/**
- * Клиентский JavaScript АИС «Салон-парикмахерская».
- *
- * Все обработчики живут в одной IIFE. Внешний мир видит только
- * объект `window.SalonApp` с утилитами (api, notify, formatDateTimeShort,
- * formatPrice) — чтобы шаблоны могли, при необходимости, подмешать
- * точечные вызовы, не дублируя обёртки.
- *
- * Покрывает задачи:
- *   19.1 — AJAX-обёртка над jQuery и общие helpers (requirements 14.4, 14.5,
- *          16.4).
- *   19.2 — Booking wizard из четырёх шагов (requirements 6.1–6.4).
- *   19.3 — Клиентский кабинет: отмена и перенос записи (requirements 7.1,
- *          8.1).
- *   19.4 — Мастер-кабинет: смена статусов и ввод actual_price
- *          (requirements 9.2–9.4).
- *   Плюс формы админ-панели из задачи 16 (requirement 4.1–4.6, 5.1, 5.3,
- *   1.7) и кнопка формирования отчётов (17.2).
- *
- * На сервере единый формат ответа — JSON; ошибки приходят как
- * `{ error, message, details? }` с соответствующим HTTP-status. Это делает
- * обёртку `api()` очень простой: она превращает jQuery-ошибку в Error с
- * готовым сообщением, дальше notify() показывает её пользователю.
- */
 (function () {
   'use strict';
 
   var $ = window.jQuery;
   if (!$) {
-    // app.js подключается с defer после jquery — если его нет, просто
-    // молчим: SSR-часть страниц продолжит работать без интерактива.
+
     return;
   }
 
   var SalonApp = (window.SalonApp = window.SalonApp || {});
 
-  // ------------------------------------------------------------------
-  // Helpers (задача 19.1)
-  // ------------------------------------------------------------------
-
-  /**
-   * Обрезает MySQL-DATETIME до «YYYY-MM-DD HH:MM» — именно в таком виде
-   * удобно показывать время в мастерских списках и summary бронирования.
-   *
-   * @param {string|null|undefined} mysqlDatetime
-   * @returns {string}
-   */
   function formatDateTimeShort(mysqlDatetime) {
     if (!mysqlDatetime) return '';
     return String(mysqlDatetime).slice(0, 16);
   }
 
-  /**
-   * Извлекает `HH:MM` из MySQL-DATETIME. Удобно для кнопок-слотов, где
-   * пользователю нужен только час начала.
-   *
-   * @param {string|null|undefined} mysqlDatetime
-   * @returns {string}
-   */
   function formatTime(mysqlDatetime) {
     if (!mysqlDatetime) return '';
     var s = String(mysqlDatetime);
@@ -65,14 +22,6 @@
     return s.slice(spaceIdx + 1, spaceIdx + 6);
   }
 
-  /**
-   * Форматирует цену «как есть» — без копеек, но с валютным знаком.
-   * При пустом значении возвращает «—», чтобы таблицы не показывали
-   * «NaN ₽».
-   *
-   * @param {number|string|null|undefined} v
-   * @returns {string}
-   */
   function formatPrice(v) {
     if (v === null || v === undefined || v === '') return '—';
     var n = Number(v);
@@ -80,13 +29,6 @@
     return n.toFixed(0) + ' ₽';
   }
 
-  /**
-   * Экранирует HTML-спецсимволы для безопасной вставки в innerHTML.
-   * jQuery-text() не всегда удобен, когда мы собираем HTML-строку.
-   *
-   * @param {unknown} s
-   * @returns {string}
-   */
   function escapeHtml(s) {
     if (s === null || s === undefined) return '';
     return String(s)

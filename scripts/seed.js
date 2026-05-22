@@ -1,44 +1,12 @@
 'use strict';
 
-/**
- * scripts/seed.js
- * -----------------------------------------------------------------------------
- * Идемпотентный seed демо-данных для АИС «Салон-парикмахерская».
- *
- * Предусловия: schema.sql уже применён (см. scripts/migrate.js). Скрипт
- * очищает все 18 таблиц и наполняет их минимальным набором данных, необходимых
- * для ручной проверки сценариев документа и прохождения demo-учёток README:
- *
- *   admin    / admin123    — администратор
- *   ivanov   / master123   — мастер (Иванов)
- *   petrova  / master123   — мастер (Петрова)
- *   client1  / client123   — клиент (Сидоров)
- *   client2  / client123   — клиент (Кузнецова)
- *
- * Состав данных:
- *   - 3 роли: admin, master, client;
- *   - 5 пользователей + 2 clients + 2 masters;
- *   - 4 категории услуг и 8 услуг с валидными duration_min (кратно 15);
- *   - master_services: по 5 услуг на каждого мастера;
- *   - schedules + time_slots: 14 дней вперёд от сегодняшней даты,
- *     10:00–18:00, slot_min = 30 → 16 слотов/день × 14 × 2 = 448 слотов.
- *
- * Параметры подключения — через src/config (читает .env). Запросы —
- * параметризованные, без multipleStatements. TRUNCATE выполняется до начала
- * транзакции (в MySQL TRUNCATE делает неявный commit).
- */
-
 const mysql = require('mysql2/promise');
 const bcrypt = require('bcryptjs');
 
 const config = require('../src/config');
 
-// Property 21 design.md — cost ≥ 10. Используем 12 как разумный compromise
-// (достаточно для требования и не слишком медленно на seed).
 const BCRYPT_COST = 12;
 
-// Все 18 таблиц схемы в порядке, безопасном при FOREIGN_KEY_CHECKS=0.
-// (Порядок не критичен: FK-проверки на время TRUNCATE отключаются.)
 const ALL_TABLES = [
   'archived_appointments',
   'archives',
@@ -60,10 +28,6 @@ const ALL_TABLES = [
   'roles',
 ];
 
-// ---------------------------------------------------------------------------
-// Вспомогательные функции форматирования дат (берём локальное время хоста).
-// ---------------------------------------------------------------------------
-
 function formatDate(d) {
   const y = d.getFullYear();
   const m = String(d.getMonth() + 1).padStart(2, '0');
@@ -77,10 +41,6 @@ function formatDateTime(dateStr, hour, minute) {
   return `${dateStr} ${hh}:${mm}:00`;
 }
 
-// ---------------------------------------------------------------------------
-// Очистка всех таблиц.
-// ---------------------------------------------------------------------------
-
 async function truncateAll(conn) {
   await conn.query('SET FOREIGN_KEY_CHECKS=0');
   for (const table of ALL_TABLES) {
@@ -88,10 +48,6 @@ async function truncateAll(conn) {
   }
   await conn.query('SET FOREIGN_KEY_CHECKS=1');
 }
-
-// ---------------------------------------------------------------------------
-// Секции сида.
-// ---------------------------------------------------------------------------
 
 async function seedRoles(conn) {
   await conn.query(
@@ -108,7 +64,7 @@ async function seedRoles(conn) {
 }
 
 async function seedUsers(conn, roles) {
-  // Фиксированный набор учёток из README. Пароли — bcrypt (cost 12).
+
   const USERS = [
     {
       login: 'admin',
@@ -166,14 +122,12 @@ async function seedUsers(conn, roles) {
 }
 
 async function seedProfiles(conn, userIds) {
-  // clients — два клиента без даты рождения/заметок.
+
   await conn.query(
     'INSERT INTO clients (user_id, birth_date, notes) VALUES (?, NULL, NULL), (?, NULL, NULL)',
     [userIds.client1, userIds.client2]
   );
 
-  // masters — Иванов (парикмахер-универсал), Петрова (колорист-стилист).
-  // photo_url — открытые портреты unsplash (мультимедиа, требование курса).
   await conn.query(
     'INSERT INTO masters (user_id, specialization, bio, photo_url, is_active) '
       + 'VALUES (?, ?, NULL, ?, 1), (?, ?, NULL, ?, 1)',
@@ -187,7 +141,7 @@ async function seedProfiles(conn, userIds) {
 }
 
 async function seedCatalog(conn) {
-  // 4 категории с возрастающим sort_order.
+
   const CATEGORIES = [
     { name: 'Стрижки',     sort_order: 10 },
     { name: 'Окрашивание', sort_order: 20 },
@@ -203,8 +157,6 @@ async function seedCatalog(conn) {
     catIds[c.name] = res.insertId;
   }
 
-  // 8 услуг — все duration_min > 0 и кратны 15 (соответствует CHECK-констрейнту).
-  // image_url — открытые превью с unsplash (мультимедиа, требование курса).
   const SERVICES = [
     { category: 'Стрижки',     name: 'Мужская стрижка',        duration_min: 45,  base_price: 1500, image_url: 'https://images.unsplash.com/photo-1521590832167-7bcbfaa6381f?w=600&q=70' },
     { category: 'Стрижки',     name: 'Женская стрижка',        duration_min: 60,  base_price: 2500, image_url: 'https://images.unsplash.com/photo-1560066984-138dadb4c035?w=600&q=70' },
@@ -228,7 +180,7 @@ async function seedCatalog(conn) {
 }
 
 async function seedMasterServices(conn, userIds, svcIds) {
-  // По 5 услуг на каждого мастера (соответствует Property 7 и Requirement 4.6).
+
   const LINKS = [
     {
       master: 'ivanov',
@@ -267,7 +219,6 @@ async function seedSchedules(conn, userIds) {
   const masters = [userIds.ivanov, userIds.petrova];
   const createdBy = userIds.admin;
 
-  // Единые параметры рабочего дня: 10:00–18:00, шаг 30 минут.
   const START_HOUR = 10;
   const END_HOUR = 18;
   const SLOT_MIN = 30;
@@ -276,7 +227,6 @@ async function seedSchedules(conn, userIds) {
   const startTime = `${String(START_HOUR).padStart(2, '0')}:00:00`;
   const endTime = `${String(END_HOUR).padStart(2, '0')}:00:00`;
 
-  // База — сегодняшняя дата без времени (локальное время процесса).
   const baseDate = new Date();
   baseDate.setHours(0, 0, 0, 0);
 
@@ -325,11 +275,6 @@ async function seedSchedules(conn, userIds) {
   }
 }
 
-// ---------------------------------------------------------------------------
-// Главный runner: TRUNCATE (вне транзакции, т.к. DDL-like auto-commit),
-// затем BEGIN → INSERT → COMMIT с откатом на ошибке.
-// ---------------------------------------------------------------------------
-
 async function run() {
   const { host, port, user, password, database } = config.db;
 
@@ -372,7 +317,7 @@ async function run() {
       await conn.commit();
       console.log('Done');
     } catch (err) {
-      try { await conn.rollback(); } catch (_) { /* ignore */ }
+      try { await conn.rollback(); } catch (_) {  }
       throw err;
     }
   } finally {

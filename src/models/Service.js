@@ -13,31 +13,11 @@ const {
 } = require('../utils/validators');
 const { buildIlikeFilter, validateQuery } = require('../services/Search_Service');
 
-// Поля для поиска по сущности Service (Requirement 7.1, 9.2 salon-enhancements).
 const SERVICE_SEARCH_FIELDS = ['s.name', 's.description', 'c.name'];
 
-/**
- * Модель услуги салона. Физическое хранилище — таблица `services` с FK на
- * `service_categories`. БД несёт CHECK-ограничения: `duration_min > 0` и
- * `duration_min % 15 = 0`, `base_price >= 0`; на стороне приложения дублируем
- * эти проверки, чтобы отдавать человекочитаемые `ValidationError` до
- * фактического SQL-запроса и собирать несколько ошибок одним ответом.
- *
- * Требования: 4.2, 4.3, 4.4, 4.5.
- */
-
-// Максимальная длина описания услуги. БД хранит как TEXT, но для UX и защиты
-// от злонамеренных больших payload нормализуем до разумного предела.
 const DESCRIPTION_MAX_LEN = 2000;
 const NAME_MAX_LEN = 128;
 
-/**
- * Нормализует строку с флагом is_active в булев тип. MySQL возвращает TINYINT,
- * который в зависимости от драйвера приходит числом или Buffer.
- *
- * @param {object|undefined} row
- * @returns {object|null}
- */
 function mapRow(row) {
   if (!row) return null;
   return {
@@ -46,18 +26,6 @@ function mapRow(row) {
   };
 }
 
-/**
- * Возвращает список услуг с JOIN на категорию. По умолчанию скрывает
- * неактивные услуги (is_active = 0) — согласно требованию 4.5 деактивированные
- * услуги не должны отображаться в публичном каталоге. Передача `activeOnly:
- * false` нужна в админ-панели для управления архивом.
- *
- * Сортировка: сначала по `sort_order` категории, затем по имени услуги —
- * это обеспечивает устойчивый и осмысленный порядок вывода в каталоге.
- *
- * @param {{ activeOnly?: boolean, categoryId?: number|null }} [opts]
- * @returns {Promise<Array<object>>}
- */
 async function list({ activeOnly = true, categoryId = null, q = '' } = {}) {
   const where = ['1 = 1'];
   const params = [];
@@ -90,12 +58,6 @@ async function list({ activeOnly = true, categoryId = null, q = '' } = {}) {
   return rows.map(mapRow);
 }
 
-/**
- * Возвращает услугу по id вместе с названием категории либо `null`.
- *
- * @param {number} id
- * @returns {Promise<object|null>}
- */
 async function findById(id) {
   const [rows] = await db.query(
     `SELECT s.id,
@@ -116,15 +78,6 @@ async function findById(id) {
   return mapRow(rows[0]);
 }
 
-/**
- * Собирает ошибки валидации полей услуги. Логика вынесена, чтобы `create` и
- * `update` делили один источник правды. Для `create` требуются все базовые
- * поля (`required = true`), для `update` проверяем только переданные.
- *
- * @param {object} patch
- * @param {{ required?: boolean }} [opts]
- * @returns {{ errors: Array<{ field: string, message: string }>, values: object }}
- */
 function validatePatch(patch, { required = false } = {}) {
   const errors = [];
   const values = {};
@@ -175,7 +128,6 @@ function validatePatch(patch, { required = false } = {}) {
     }
   }
 
-  // description опционален в create тоже
   if (patch.description !== undefined) {
     if (patch.description === null) {
       values.description = null;
@@ -183,12 +135,11 @@ function validatePatch(patch, { required = false } = {}) {
       const normalized = normalizeString(patch.description, {
         maxLen: DESCRIPTION_MAX_LEN,
       });
-      // пустая строка после trim → храним NULL вместо пустоты
+
       values.description = normalized && normalized.length > 0 ? normalized : null;
     }
   }
 
-  // image_url — опциональная ссылка на превью услуги (мультимедиа).
   if (patch.image_url !== undefined) {
     if (patch.image_url === null) {
       values.image_url = null;
@@ -205,14 +156,6 @@ function validatePatch(patch, { required = false } = {}) {
   return { errors, values };
 }
 
-/**
- * Проверяет, что категория с указанным id существует. Бросает
- * `NotFoundError` иначе. Этот предварительный SELECT даёт осмысленное
- * сообщение об ошибке до того, как MySQL откажет по FK-ограничению.
- *
- * @param {number} categoryId
- * @returns {Promise<void>}
- */
 async function assertCategoryExists(categoryId) {
   const [rows] = await db.query(
     `SELECT id FROM service_categories WHERE id = ? LIMIT 1`,
@@ -223,19 +166,6 @@ async function assertCategoryExists(categoryId) {
   }
 }
 
-/**
- * Создаёт услугу. Валидирует все обязательные поля; при нарушении собирает
- * ошибки в список и бросает единый `ValidationError` с массивом `errors`
- * (формат согласован с другими моделями, см. design.md, раздел Error Handling).
- * Новая услуга всегда создаётся активной (`is_active = 1`) — деактивация
- * происходит отдельным методом `deactivate()`.
- *
- * Требования: 4.2, 4.3, 4.4.
- *
- * @param {{ category_id: number, name: string, description?: string|null,
- *           duration_min: number, base_price: number }} data
- * @returns {Promise<object>}
- */
 async function create(data = {}) {
   const { errors, values } = validatePatch(data, { required: true });
   if (errors.length > 0) {
@@ -260,19 +190,6 @@ async function create(data = {}) {
   return findById(res.insertId);
 }
 
-/**
- * Частичное обновление услуги. Допустимые поля: `name`, `category_id`,
- * `description`, `duration_min`, `base_price`, `is_active`. Для каждого
- * переданного поля применяется та же валидация, что и в `create`. Если
- * передан `category_id`, дополнительно проверяется существование категории.
- * Если услуги с таким `id` не существует — `NotFoundError`.
- *
- * Требования: 4.2, 4.3, 4.4, 4.5.
- *
- * @param {number} id
- * @param {object} [patch]
- * @returns {Promise<object|null>}
- */
 async function update(id, patch = {}) {
   const existing = await findById(id);
   if (!existing) {
@@ -284,7 +201,6 @@ async function update(id, patch = {}) {
     throw new ValidationError('Некорректные данные услуги', { errors });
   }
 
-  // Пустой patch — просто вернуть текущее состояние.
   const keys = Object.keys(values);
   if (keys.length === 0) {
     return existing;
@@ -305,18 +221,6 @@ async function update(id, patch = {}) {
   return findById(id);
 }
 
-/**
- * Мягкая деактивация услуги (soft-delete). Услуга сохраняется в БД, чтобы
- * исторические записи (`appointments`) продолжали на неё ссылаться, но
- * пропадает из публичного каталога (`list()` с `activeOnly = true`).
- * Возвращает `true`, если хотя бы одна строка была обновлена — это удобно
- * контроллеру для отдачи 404 при попытке деактивировать несуществующую услугу.
- *
- * Требование: 4.5.
- *
- * @param {number} id
- * @returns {Promise<boolean>}
- */
 async function deactivate(id) {
   const [res] = await db.query(
     `UPDATE services SET is_active = 0 WHERE id = ?`,

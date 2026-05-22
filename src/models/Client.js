@@ -3,14 +3,6 @@
 const db = require('../config/db');
 const { buildIlikeFilter, validateQuery } = require('../services/Search_Service');
 
-/**
- * Модель профиля клиента. Таблица `clients` связана с `users` отношением
- * 1:0..1 с PK = user_id; поэтому отдельного автоинкрементного идентификатора
- * у клиента нет — идентификатором клиента служит user_id.
- *
- * Требования: 1.2, 1.5, 9.2, 14.1 (salon-enhancements).
- */
-
 const CLIENT_SEARCH_FIELDS = [
   'u.full_name',
   'u.email',
@@ -18,13 +10,6 @@ const CLIENT_SEARCH_FIELDS = [
   'u.login',
 ];
 
-/**
- * Создаёт профиль клиента для существующего пользователя. Поля birth_date и
- * notes опциональны.
- *
- * @param {number} userId
- * @param {{ birth_date?: string|null, notes?: string|null }} [data]
- */
 async function create(userId, { birth_date = null, notes = null } = {}) {
   await db.query(
     `INSERT INTO clients (user_id, birth_date, notes) VALUES (?, ?, ?)`,
@@ -33,13 +18,6 @@ async function create(userId, { birth_date = null, notes = null } = {}) {
   return { user_id: userId, birth_date, notes };
 }
 
-/**
- * Возвращает профиль клиента вместе с базовыми данными пользователя
- * (full_name, email, phone) через JOIN. Отсутствие строки — `null`.
- *
- * @param {number} userId
- * @returns {Promise<object|null>}
- */
 async function findByUserId(userId) {
   const [rows] = await db.query(
     `SELECT c.user_id,
@@ -63,11 +41,6 @@ async function findByUserId(userId) {
   };
 }
 
-/**
- * Список всех клиентов (для админ-CRUD). Поддерживает поиск по q.
- *
- * @param {{ q?: string, activeOnly?: boolean }} [opts]
- */
 async function list({ q = '', activeOnly = false } = {}) {
   const trimmed = validateQuery(q);
   const filter = buildIlikeFilter(trimmed, CLIENT_SEARCH_FIELDS);
@@ -94,9 +67,6 @@ async function list({ q = '', activeOnly = false } = {}) {
   }));
 }
 
-/**
- * Обновление профиля клиента. Допустимые поля: birth_date, notes.
- */
 async function updateProfile(userId, patch = {}) {
   const sets = [];
   const params = [];

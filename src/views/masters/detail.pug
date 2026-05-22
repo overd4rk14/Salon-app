@@ -3,7 +3,7 @@ extends ../layout
 block content
   nav.breadcrumbs
     a(href="/masters") Мастера
-    |  → 
+    |  →
     span= master.full_name
   img.master-photo.master-photo-big(src=(master.photo_url || '/img/placeholder.png') alt=master.full_name)
   h1= master.full_name
@@ -34,7 +34,7 @@ block content
         each d in dates
           li
             span.date= d.date
-            |  — 
+            |  —
             if d.slotsCount > 0
               a(href=`/appointments/new?master_id=${master.id}&date=${d.date}`) свободных слотов: #{d.slotsCount}
             else

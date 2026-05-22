@@ -1,11 +1,5 @@
 'use strict';
 
-/**
- * Unit-тесты для src/utils/validators.js. Покрывают positive/negative ветки
- * каждого публичного валидатора — именно эти функции используются
- * контроллерами и моделями для валидации входных данных.
- */
-
 const { expect } = require('chai');
 const {
   validateEmail,

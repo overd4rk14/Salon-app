@@ -7,24 +7,6 @@ const { buildIlikeFilter, validateQuery } = require('../services/Search_Service'
 
 const CATEGORY_SEARCH_FIELDS = ['c.name'];
 
-/**
- * Модель категории услуг. Таблица `service_categories` хранит плоский список
- * категорий с уникальным именем и полем `sort_order` для управления порядком
- * вывода в каталоге. Связанная таблица `services` содержит FK с `ON DELETE
- * RESTRICT`, поэтому удалить категорию можно только когда к ней не привязано
- * ни одной услуги — это поведение воспроизведено в `remove()` через
- * обработку MySQL-кода `ER_ROW_IS_REFERENCED_2`.
- *
- * Требования: 4.1.
- */
-
-/**
- * Возвращает все категории, отсортированные по `sort_order`, а затем по
- * алфавиту — так порядок остаётся устойчивым для категорий с одинаковым
- * приоритетом.
- *
- * @returns {Promise<Array<{ id: number, name: string, sort_order: number }>>}
- */
 async function list({ q = '' } = {}) {
   const trimmed = validateQuery(q);
   const filter = buildIlikeFilter(trimmed, CATEGORY_SEARCH_FIELDS);
@@ -46,12 +28,6 @@ async function list({ q = '' } = {}) {
   }));
 }
 
-/**
- * Возвращает категорию по идентификатору либо `null`, если такой категории нет.
- *
- * @param {number} id
- * @returns {Promise<{ id: number, name: string, sort_order: number }|null>}
- */
 async function findById(id) {
   const [rows] = await db.query(
     `SELECT id, name, sort_order
@@ -63,18 +39,6 @@ async function findById(id) {
   return rows[0] || null;
 }
 
-/**
- * Создаёт новую категорию. Имя нормализуется (trim, обрезка до 128 символов)
- * и не должно быть пустым. При нарушении UNIQUE-индекса по полю `name`
- * MySQL бросает `ER_DUP_ENTRY`; перехватываем и превращаем в доменный
- * `ConflictError('duplicate_category')`, чтобы слой API мог отдать 409
- * с машиночитаемым кодом.
- *
- * Требование: 4.1.
- *
- * @param {{ name: string, sort_order?: number }} data
- * @returns {Promise<{ id: number, name: string, sort_order: number }>}
- */
 async function create({ name, sort_order = 0 } = {}) {
   const normalized = normalizeString(name, { maxLen: 128 });
   if (!normalized) {
@@ -100,17 +64,6 @@ async function create({ name, sort_order = 0 } = {}) {
   }
 }
 
-/**
- * Обновляет переданные поля категории. Если `patch` пуст — просто возвращает
- * текущее состояние. При попытке задать уже занятое имя срабатывает та же
- * обработка `ER_DUP_ENTRY` → `ConflictError`.
- *
- * Требование: 4.1.
- *
- * @param {number} id
- * @param {{ name?: string, sort_order?: number }} [patch]
- * @returns {Promise<{ id: number, name: string, sort_order: number }|null>}
- */
 async function update(id, patch = {}) {
   const sets = [];
   const params = [];
@@ -152,17 +105,6 @@ async function update(id, patch = {}) {
   return findById(id);
 }
 
-/**
- * Жёстко удаляет категорию. Если к категории привязаны услуги, FK с ограничением
- * `RESTRICT` не даст MySQL выполнить DELETE и бросит `ER_ROW_IS_REFERENCED_2` —
- * перехватываем и транслируем в `ConflictError('category_in_use')`, чтобы
- * контроллер смог отдать 409 с понятным сообщением.
- *
- * Требование: 4.1.
- *
- * @param {number} id
- * @returns {Promise<boolean>} true, если строка была удалена
- */
 async function remove(id) {
   try {
     const [res] = await db.query(

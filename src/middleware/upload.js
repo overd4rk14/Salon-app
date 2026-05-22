@@ -48,5 +48,5 @@ module.exports = {
   ALLOWED_MIME,
   MAX_BYTES,
   EXT_BY_MIME,
-  makeUpload, // экспорт для тестов
+  makeUpload,
 };

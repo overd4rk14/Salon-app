@@ -3,7 +3,7 @@ extends ../layout
 block content
   nav.breadcrumbs
     a(href="/services") Услуги
-    |  → 
+    |  →
     span= service.name
   img.service-image(src=(service.image_url || '/img/placeholder.png') alt=service.name)
   h1= service.name

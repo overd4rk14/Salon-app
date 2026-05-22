@@ -3,9 +3,6 @@ extends ../layout
 block content
   h1 Отчёты
 
-  //- Форма построения. AJAX-обвязка навешивается в public/js/app.js
-  //- (задача 19), здесь — только разметка и имена полей, ожидаемые
-  //- контроллером apiBuildReport.
   section.section
     h2 Сформировать отчёт
     form#report-form.form-row
@@ -29,8 +26,6 @@ block content
             option(value=c.id)= c.full_name
       button.btn.btn-primary(type="submit") Сформировать
 
-  //- Контейнер результата — заполняется AJAX-ом после POST /api/admin/reports
-  //- или при клике «Открыть» на строке таблицы отчётов (GET /api/admin/reports/:id).
   section.section
     h2 Результат
     #report-result
@@ -82,5 +77,5 @@ block content
               td= r.creator_name
               td
                 button.btn.btn-link.report-open(type="button" data-id=r.id) Открыть
-                |  · 
+                |  ·
                 a.btn.btn-link(href=`/api/admin/reports/${r.id}/export?format=csv`) Экспорт CSV

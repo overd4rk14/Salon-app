@@ -1,28 +1,5 @@
 'use strict';
 
-/**
- * Контроллер административной панели.
- *
- * Ветви:
- *   • Страницы (HTML) — dashboard, servicesPage, reportsPage.
- *   • REST API /api/admin/** — CRUD категорий, услуг, привязок мастер↔услуга,
- *     управление пользователями, управление расписаниями.
- *
- * Соответствие требованиям:
- *   Задача 16.1 — Requirements 1.5, 1.6, 1.7, 4.1, 4.2, 4.3, 4.4, 4.5, 4.6.
- *   Задача 16.2 — Requirements 5.1, 5.3, 5.4, 5.5.
- *   Задача 16.3 — Requirements 4.1–4.6, 5.1, 5.3 (Pug-шаблоны).
- *
- * Заглушки apiBuildReport и apiCreateArchive — будут переопределены в
- * задачах 17.2 и 18.2 соответственно. Здесь они возвращают 501, чтобы
- * маршруты не падали 500.
- *
- * Все операции обернуты так, чтобы доменные ошибки
- * (ValidationError, NotFoundError, ConflictError) проходили через next()
- * в глобальный обработчик `src/app.js` — тот формирует единообразный JSON
- * `{error, message, details}` по `err.httpStatus`.
- */
-
 const db = require('../config/db');
 const User = require('../models/User');
 const Client = require('../models/Client');
@@ -48,18 +25,6 @@ const {
   isSlotStep15,
 } = require('../utils/validators');
 
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
-
-/**
- * Получить id роли по её коду (admin | master | client).
- * Таблица roles заполняется seed.js и не меняется в рантайме, поэтому
- * кешируем прочитанные значения на уровне модуля.
- *
- * @param {'admin'|'master'|'client'} code
- * @returns {Promise<number>}
- */
 const _roleCache = new Map();
 async function getRoleIdByCode(code) {
   if (_roleCache.has(code)) return _roleCache.get(code);
@@ -77,13 +42,6 @@ async function getRoleIdByCode(code) {
   return rows[0].id;
 }
 
-/**
- * Проверяет, что после операции в системе останется хотя бы один активный
- * администратор. Защита от самоблокировки: если попытаться деактивировать или
- * снять роль admin с последнего активного админа — бросаем ConflictError.
- *
- * @param {number} userIdAffected — id пользователя, которого собираемся «трогать».
- */
 async function assertNotLastActiveAdmin(userIdAffected) {
   const [rows] = await db.query(
     `SELECT u.id
@@ -91,10 +49,9 @@ async function assertNotLastActiveAdmin(userIdAffected) {
        JOIN roles r ON r.id = u.role_id
       WHERE r.code = 'admin' AND u.is_active = 1`
   );
-  // Если активных админов несколько (>1) — операция безопасна.
+
   if (rows.length > 1) return;
-  // Активных админов 0 или 1. Если единственный активный админ — это и есть
-  // тот, кого собираемся трогать, — блокируем.
+
   if (rows.length === 1 && rows[0].id === Number(userIdAffected)) {
     throw new ConflictError(
       'Нельзя оставить систему без активного администратора',
@@ -103,9 +60,6 @@ async function assertNotLastActiveAdmin(userIdAffected) {
   }
 }
 
-/**
- * Читает пользователей с ролью — плоская выборка для admin-дашборда.
- */
 async function listUsersWithRoles() {
   const [rows] = await db.query(
     `SELECT u.id, u.login, u.full_name, u.email, u.phone, u.is_active,
@@ -120,11 +74,6 @@ async function listUsersWithRoles() {
   }));
 }
 
-/**
- * Возвращает список связей master_services в виде массива
- * `{master_id, service_id, master_name, service_name}` — удобно для
- * отображения в services.pug.
- */
 async function listMasterServices() {
   const [rows] = await db.query(
     `SELECT ms.master_id, ms.service_id,
@@ -138,16 +87,6 @@ async function listMasterServices() {
   return rows;
 }
 
-// ---------------------------------------------------------------------------
-// Страницы
-// ---------------------------------------------------------------------------
-
-/**
- * GET /admin — стартовая страница админ-панели.
- * Отображает сводные карточки и таблицу пользователей.
- *
- * Requirements: 1.5, 1.7, 4.1.
- */
 async function dashboard(req, res, next) {
   try {
     const [categories, services, masters, users] = await Promise.all([
@@ -180,11 +119,6 @@ async function dashboard(req, res, next) {
   }
 }
 
-/**
- * GET /admin/services — управление каталогом.
- *
- * Requirements: 4.1–4.6, 5.1, 5.3.
- */
 async function servicesPage(req, res, next) {
   try {
     const [categories, services, masters, masterServices] = await Promise.all([
@@ -206,15 +140,6 @@ async function servicesPage(req, res, next) {
   }
 }
 
-/**
- * GET /admin/reports — страница отчётов.
- *
- * Загружает сохранённые отчёты (без items — только сводка) и список активных
- * клиентов для формы `client_history`. Из пользователей исключены пароли и
- * лишние контакты — в ответ попадает только `{ id, full_name }` для селекта.
- *
- * Requirements: 11.2, 11.6, 11.8.
- */
 async function reportsPage(req, res, next) {
   try {
     const [reports, clientsRows] = await Promise.all([
@@ -238,16 +163,6 @@ async function reportsPage(req, res, next) {
   }
 }
 
-// ---------------------------------------------------------------------------
-// Категории услуг
-// ---------------------------------------------------------------------------
-
-/**
- * POST /api/admin/service-categories
- * body: { name, sort_order? }
- *
- * Requirements: 4.1.
- */
 async function apiCreateCategory(req, res, next) {
   try {
     const body = req.body || {};
@@ -272,12 +187,6 @@ async function apiCreateCategory(req, res, next) {
   }
 }
 
-/**
- * PUT /api/admin/service-categories/:id
- * body: { name?, sort_order? }
- *
- * Requirements: 4.1.
- */
 async function apiUpdateCategory(req, res, next) {
   try {
     const id = Number(req.params.id);
@@ -304,13 +213,6 @@ async function apiUpdateCategory(req, res, next) {
   }
 }
 
-/**
- * DELETE /api/admin/service-categories/:id
- * При наличии привязанных услуг ServiceCategory.remove бросит ConflictError
- * с кодом `category_in_use` — глобальный обработчик вернёт 409.
- *
- * Requirements: 4.1.
- */
 async function apiDeleteCategory(req, res, next) {
   try {
     const id = Number(req.params.id);
@@ -325,20 +227,6 @@ async function apiDeleteCategory(req, res, next) {
   }
 }
 
-// ---------------------------------------------------------------------------
-// Услуги
-// ---------------------------------------------------------------------------
-
-/**
- * POST /api/admin/services
- * body: { category_id, name, description?, duration_min, base_price }
- *
- * Валидация выполняется внутри Service.create — на входе только приведение
- * типов (Number для числовых полей). Service.create бросит ValidationError
- * со списком полей при нарушениях.
- *
- * Requirements: 4.2, 4.3, 4.4, 4.5.
- */
 async function apiCreateService(req, res, next) {
   try {
     const body = req.body || {};
@@ -356,12 +244,6 @@ async function apiCreateService(req, res, next) {
   }
 }
 
-/**
- * PUT /api/admin/services/:id
- * body: любые поля услуги (частичное обновление).
- *
- * Requirements: 4.2, 4.3, 4.4.
- */
 async function apiUpdateService(req, res, next) {
   try {
     const id = Number(req.params.id);
@@ -384,11 +266,6 @@ async function apiUpdateService(req, res, next) {
   }
 }
 
-/**
- * DELETE /api/admin/services/:id — мягкая деактивация услуги (is_active = 0).
- *
- * Requirements: 4.5.
- */
 async function apiDeleteService(req, res, next) {
   try {
     const id = Number(req.params.id);
@@ -403,16 +280,6 @@ async function apiDeleteService(req, res, next) {
   }
 }
 
-// ---------------------------------------------------------------------------
-// Привязка мастер ↔ услуга
-// ---------------------------------------------------------------------------
-
-/**
- * POST /api/admin/masters/:id/services
- * body: { service_id }
- *
- * Requirements: 4.6.
- */
 async function apiAttachMasterService(req, res, next) {
   try {
     const masterId = Number(req.params.id);
@@ -427,11 +294,6 @@ async function apiAttachMasterService(req, res, next) {
   }
 }
 
-/**
- * DELETE /api/admin/masters/:id/services/:serviceId
- *
- * Requirements: 4.6.
- */
 async function apiDetachMasterService(req, res, next) {
   try {
     const masterId = Number(req.params.id);
@@ -447,21 +309,6 @@ async function apiDetachMasterService(req, res, next) {
   }
 }
 
-// ---------------------------------------------------------------------------
-// Пользователи
-// ---------------------------------------------------------------------------
-
-/**
- * POST /api/admin/users
- * body: {
- *   login, password, role ('admin'|'master'|'client'),
- *   full_name, email, phone,
- *   specialization?, bio?,          // для master
- *   birth_date?,                    // для client
- * }
- *
- * Requirements: 1.5, 1.6, 1.7.
- */
 async function apiCreateUser(req, res, next) {
   try {
     const body = req.body || {};
@@ -493,9 +340,6 @@ async function apiCreateUser(req, res, next) {
       errors.push({ field: 'phone', message: 'Некорректный номер телефона' });
     }
 
-    // Требование 1.6: для роли master профиль мастера обязателен (как минимум
-    // указана специализация — по-другому заполнять его некому). Принимаем и
-    // мягкое значение: пустая строка → ошибка, непустая — ок.
     let specialization = null;
     let bio = null;
     let photo_url = null;
@@ -553,11 +397,6 @@ async function apiCreateUser(req, res, next) {
   }
 }
 
-/**
- * POST /api/admin/users/:id/deactivate
- *
- * Requirements: 1.7.
- */
 async function apiDeactivateUser(req, res, next) {
   try {
     const id = Number(req.params.id);
@@ -566,7 +405,7 @@ async function apiDeactivateUser(req, res, next) {
     }
     const user = await User.findById(id);
     if (!user) throw new NotFoundError('Пользователь не найден');
-    // Не даём заблокировать единственного активного админа.
+
     if (user.role.code === 'admin') {
       await assertNotLastActiveAdmin(id);
     }
@@ -577,11 +416,6 @@ async function apiDeactivateUser(req, res, next) {
   }
 }
 
-/**
- * POST /api/admin/users/:id/activate — снимает блокировку учётной записи.
- *
- * Requirements: 1.7.
- */
 async function apiActivateUser(req, res, next) {
   try {
     const id = Number(req.params.id);
@@ -597,19 +431,6 @@ async function apiActivateUser(req, res, next) {
   }
 }
 
-/**
- * POST /api/admin/users/:id/role
- * body: { role: 'admin'|'master'|'client', specialization?, bio?, birth_date? }
- *
- * Переназначение роли. Если целевая роль — master/client и у пользователя
- * ещё нет соответствующего профиля, он будет создан в той же операции:
- *  - для master обязателен параметр `specialization` (как в apiCreateUser);
- *  - для client параметры опциональны.
- * Чтобы админ не заблокировался сам, запрет на снятие роли admin с собственного
- * аккаунта (безопасный минимум).
- *
- * Requirements: 1.7.
- */
 async function apiSetUserRole(req, res, next) {
   try {
     const id = Number(req.params.id);
@@ -627,8 +448,6 @@ async function apiSetUserRole(req, res, next) {
     const user = await User.findById(id);
     if (!user) throw new NotFoundError('Пользователь не найден');
 
-    // Не даём админу случайно снять с себя роль admin — иначе риск заблокировать
-    // доступ к панели.
     if (
       req.session && req.session.user && req.session.user.id === id
       && user.role.code === 'admin' && role !== 'admin'
@@ -638,20 +457,16 @@ async function apiSetUserRole(req, res, next) {
       });
     }
 
-    // Дополнительный предохранитель: даже если это не текущий пользователь,
-    // нельзя снять admin-роль с последнего активного администратора.
     if (user.role.code === 'admin' && role !== 'admin') {
       await assertNotLastActiveAdmin(id);
     }
 
-    // Если уже нужная роль — просто возвращаем текущего пользователя.
     if (user.role.code === role) {
       return res.json({ user: User.publicView(user) });
     }
 
     const newRoleId = await getRoleIdByCode(role);
 
-    // Создаём недостающий профиль, если он требуется для новой роли.
     if (role === 'master') {
       const existing = await Master.findById(id);
       if (!existing) {
@@ -693,19 +508,6 @@ async function apiSetUserRole(req, res, next) {
   }
 }
 
-// ---------------------------------------------------------------------------
-// Расписания мастеров
-// ---------------------------------------------------------------------------
-
-/**
- * POST /api/admin/masters/:id/schedule
- * body: { date, start_time, end_time, slot_min }
- *
- * Делегирует Schedule.create — он сам бросит ValidationError / ConflictError
- * при несогласованных параметрах или пересечении расписаний.
- *
- * Requirements: 5.1, 5.3.
- */
 async function apiCreateSchedule(req, res, next) {
   try {
     const masterId = Number(req.params.id);
@@ -714,8 +516,6 @@ async function apiCreateSchedule(req, res, next) {
     }
     const body = req.body || {};
 
-    // Schedule.create сам валидирует date, start, end, slot_min; выполняем
-    // минимальное преобразование slot_min к числу и передаём остальное как есть.
     const slotMin = body.slot_min !== undefined ? Number(body.slot_min) : undefined;
     if (!isSlotStep15(slotMin)) {
       throw new ValidationError('slot_min должен быть положительным и кратным 15 минутам', {
@@ -736,12 +536,6 @@ async function apiCreateSchedule(req, res, next) {
   }
 }
 
-/**
- * DELETE /api/admin/schedule/:id
- * Schedule.remove бросит NotFoundError или ConflictError (schedule_in_use).
- *
- * Requirements: 5.4, 5.5.
- */
 async function apiDeleteSchedule(req, res, next) {
   try {
     const id = Number(req.params.id);
@@ -755,20 +549,6 @@ async function apiDeleteSchedule(req, res, next) {
   }
 }
 
-// ---------------------------------------------------------------------------
-// Отчёты (задача 17.2)
-// ---------------------------------------------------------------------------
-
-/**
- * POST /api/admin/reports
- * body: { type: 'revenue'|'master_load'|'client_history',
- *         date_from, date_to, client_id? }
- *
- * Собирает отчёт по переданным параметрам, затем сохраняет его в БД и
- * возвращает вместе со строками (results findById).
- *
- * Requirements: 11.2, 11.6, 11.7.
- */
 async function apiBuildReport(req, res, next) {
   try {
     const body = req.body || {};
@@ -811,11 +591,6 @@ async function apiBuildReport(req, res, next) {
   }
 }
 
-/**
- * GET /api/admin/reports/:id — вернуть ранее сохранённый отчёт с items.
- *
- * Requirements: 11.6.
- */
 async function apiGetReport(req, res, next) {
   try {
     const id = Number(req.params.id);
@@ -830,12 +605,6 @@ async function apiGetReport(req, res, next) {
   }
 }
 
-/**
- * GET /api/admin/reports/:id/export?format=csv — отдать отчёт в виде CSV.
- * Сейчас поддерживается только `format=csv`; иные значения приводят к 400.
- *
- * Requirements: 11.7.
- */
 async function apiExportReport(req, res, next) {
   try {
     const id = Number(req.params.id);
@@ -859,21 +628,6 @@ async function apiExportReport(req, res, next) {
   }
 }
 
-// ---------------------------------------------------------------------------
-// Архивы (задача 18.2)
-// ---------------------------------------------------------------------------
-
-/**
- * POST /api/admin/archives
- * body: { date_from, date_to }
- *
- * Делегирует Archive.create — модель сама валидирует период, блокирует
- * пересекающиеся архивы (ConflictError с кодом `archive_period_overlap`),
- * переносит записи `Completed`/`Cancelled` в архивные таблицы и
- * проставляет исходным записям статус `Archived`.
- *
- * Requirements: 12.1, 12.2.
- */
 async function apiCreateArchive(req, res, next) {
   try {
     const body = req.body || {};
@@ -888,11 +642,6 @@ async function apiCreateArchive(req, res, next) {
   }
 }
 
-/**
- * GET /api/admin/archives/:id — вернуть архив вместе с архивными записями.
- *
- * Requirements: 12.1, 12.2.
- */
 async function apiGetArchive(req, res, next) {
   try {
     const id = Number(req.params.id);
@@ -907,11 +656,6 @@ async function apiGetArchive(req, res, next) {
   }
 }
 
-/**
- * GET /api/admin/archives — список ранее созданных архивов (без items).
- *
- * Requirements: 12.1, 12.2.
- */
 async function apiListArchives(req, res, next) {
   try {
     const archives = await Archive.list();
@@ -922,7 +666,7 @@ async function apiListArchives(req, res, next) {
 }
 
 module.exports = {
-  // Страницы
+
   dashboard,
   servicesPage,
   reportsPage,
@@ -932,20 +676,20 @@ module.exports = {
   categoriesPage,
   schedulesPage,
   appointmentsPage,
-  // Категории
+
   apiCreateCategory,
   apiUpdateCategory,
   apiDeleteCategory,
   apiListCategories,
-  // Услуги
+
   apiCreateService,
   apiUpdateService,
   apiDeleteService,
   apiListServices,
-  // Привязка мастер ↔ услуга
+
   apiAttachMasterService,
   apiDetachMasterService,
-  // Пользователи
+
   apiCreateUser,
   apiDeactivateUser,
   apiActivateUser,
@@ -953,40 +697,34 @@ module.exports = {
   apiUpdateUser,
   apiDeleteUser,
   apiListUsers,
-  // Клиенты
+
   apiListClients,
   apiUpdateClient,
   apiDeleteClient,
-  // Мастера
+
   apiListMasters,
   apiUpdateMaster,
   apiDeleteMaster,
-  // Записи
+
   apiListAppointments,
   apiCreateAppointment,
   apiUpdateAppointment,
   apiDeleteAppointment,
-  // Расписания
+
   apiCreateSchedule,
   apiDeleteSchedule,
   apiListSchedules,
-  // Отчёты
+
   apiBuildReport,
   apiGetReport,
   apiExportReport,
-  // Архивы
+
   apiCreateArchive,
   apiGetArchive,
   apiListArchives,
 };
 
-// ===========================================================================
-// Salon-enhancements: расширенный CRUD для всех ключевых сущностей.
-// ===========================================================================
-
 const Appointment = require('../models/Appointment');
-
-// --- Страницы админ-CRUD ---------------------------------------------------
 
 async function usersPage(req, res, next) {
   try {
@@ -1046,8 +784,6 @@ async function appointmentsPage(req, res, next) {
   } catch (err) { next(err); }
 }
 
-// --- Listing API endpoints with q filter ----------------------------------
-
 async function apiListUsers(req, res, next) {
   try {
     const users = await User.list({ q: req.query.q });
@@ -1097,8 +833,6 @@ async function apiListAppointments(req, res, next) {
   } catch (err) { next(err); }
 }
 
-// --- Generic update/delete для пользователей (last-admin guard в модели) --
-
 async function apiUpdateUser(req, res, next) {
   try {
     const id = Number(req.params.id);
@@ -1118,14 +852,12 @@ async function apiDeleteUser(req, res, next) {
   } catch (err) { next(err); }
 }
 
-// --- Клиенты CRUD ---------------------------------------------------------
-
 async function apiUpdateClient(req, res, next) {
   try {
     const id = Number(req.params.id);
     if (!isPositiveInt(id)) throw new ValidationError('Некорректный id клиента');
     const body = req.body || {};
-    // Обновляем поля users (full_name, email, phone)
+
     const userPatch = {};
     if (body.full_name !== undefined) userPatch.full_name = body.full_name;
     if (body.email     !== undefined) userPatch.email     = body.email;
@@ -1133,7 +865,7 @@ async function apiUpdateClient(req, res, next) {
     if (Object.keys(userPatch).length > 0) {
       await User.update(id, userPatch);
     }
-    // И поля clients (birth_date, notes)
+
     if (body.birth_date !== undefined || body.notes !== undefined) {
       await Client.updateProfile(id, body);
     }
@@ -1151,8 +883,6 @@ async function apiDeleteClient(req, res, next) {
     res.status(204).end();
   } catch (err) { next(err); }
 }
-
-// --- Мастера CRUD ---------------------------------------------------------
 
 async function apiUpdateMaster(req, res, next) {
   try {
@@ -1187,8 +917,6 @@ async function apiDeleteMaster(req, res, next) {
   } catch (err) { next(err); }
 }
 
-// --- Записи CRUD ----------------------------------------------------------
-
 async function apiCreateAppointment(req, res, next) {
   try {
     const body = req.body || {};
@@ -1209,8 +937,7 @@ async function apiUpdateAppointment(req, res, next) {
     const id = Number(req.params.id);
     if (!isPositiveInt(id)) throw new ValidationError('Некорректный id записи');
     const body = req.body || {};
-    // Поддерживаем смену статуса напрямую (через setStatusForce) и перенос
-    // (через reschedule, если передан time_slot_id).
+
     if (body.time_slot_id !== undefined) {
       const newSlotId = Number(body.time_slot_id);
       if (!isPositiveInt(newSlotId)) throw new ValidationError('Некорректный time_slot_id');

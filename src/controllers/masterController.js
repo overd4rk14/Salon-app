@@ -6,24 +6,8 @@ const TimeSlot = require('../models/TimeSlot');
 const { NotFoundError, ValidationError } = require('../errors');
 const { isIsoDate } = require('../utils/validators');
 
-/**
- * Публичный каталог мастеров и API доступных слотов.
- *
- * В публичных ответах и шаблонах скрываем контактные данные мастеров (email,
- * phone) — они видны только админу и самому мастеру в личном кабинете
- * (Property 5, требование 13.6). Публичный список `Master.list()` сам по себе
- * не возвращает email/phone, а в `findById` — возвращает, поэтому из публичных
- * респонсов фильтруем явно.
- */
-
 const PUBLIC_DAYS = 14;
 
-/**
- * Собирает публичное представление мастера (без контактных данных).
- *
- * @param {object|null} master
- * @returns {object|null}
- */
 function toPublicMaster(master) {
   if (!master) return null;
   return {
@@ -36,14 +20,6 @@ function toPublicMaster(master) {
   };
 }
 
-/**
- * Возвращает строку `YYYY-MM-DD` для заданного смещения в днях от сегодняшней
- * даты (в локальной таймзоне процесса). Используется для построения сетки
- * ближайших 14 дней в профиле мастера.
- *
- * @param {number} offsetDays
- * @returns {string}
- */
 function localDateString(offsetDays) {
   const d = new Date();
   d.setHours(0, 0, 0, 0);
@@ -54,14 +30,6 @@ function localDateString(offsetDays) {
   return `${y}-${m}-${day}`;
 }
 
-/**
- * Подсчитывает длительность слота в минутах по строкам DATETIME, приходящим
- * из `TimeSlot` (в формате MySQL `YYYY-MM-DD HH:MM:SS`).
- *
- * @param {string} startStr
- * @param {string} endStr
- * @returns {number}
- */
 function minutesBetween(startStr, endStr) {
   const [ds, ts = '00:00:00'] = String(startStr).split(' ');
   const [de, te = '00:00:00'] = String(endStr).split(' ');
@@ -74,9 +42,6 @@ function minutesBetween(startStr, endStr) {
   return Math.round((b.getTime() - a.getTime()) / 60000);
 }
 
-/**
- * GET `/masters` — страница со списком активных мастеров.
- */
 exports.listPage = async (req, res, next) => {
   try {
     const q = req.query.q || '';
@@ -87,10 +52,6 @@ exports.listPage = async (req, res, next) => {
   }
 };
 
-/**
- * GET `/masters/:id` — карточка мастера: услуги и сетка свободных слотов
- * на ближайшие 14 дней. Email/phone в шаблон не передаются.
- */
 exports.detailPage = async (req, res, next) => {
   try {
     const id = Number(req.params.id);
@@ -127,9 +88,6 @@ exports.detailPage = async (req, res, next) => {
   }
 };
 
-/**
- * GET `/api/masters` — список активных мастеров (без контактных данных).
- */
 exports.apiList = async (req, res, next) => {
   try {
     const q = req.query.q || '';
@@ -140,9 +98,6 @@ exports.apiList = async (req, res, next) => {
   }
 };
 
-/**
- * GET `/api/masters/:id` — карточка мастера (без email/phone).
- */
 exports.apiMasterById = async (req, res, next) => {
   try {
     const id = Number(req.params.id);
@@ -159,16 +114,6 @@ exports.apiMasterById = async (req, res, next) => {
   }
 };
 
-/**
- * GET `/api/masters/:id/slots?date=YYYY-MM-DD[&service_id=N]`
- *
- * Если передан `service_id` — берём длительность услуги и возвращаем
- * «стартовые» свободные слоты через `TimeSlot.freeForService`. Если нет —
- * возвращаем все свободные слоты мастера на дату в том же формате.
- *
- * Формат каждого элемента:
- *   { id, slot_start, slot_end_effective, duration_min }
- */
 exports.apiAvailableSlots = async (req, res, next) => {
   try {
     const id = Number(req.params.id);
@@ -183,8 +128,6 @@ exports.apiAvailableSlots = async (req, res, next) => {
       }));
     }
 
-    // Проверим, что мастер существует и активен. Иначе публичный API не
-    // должен раскрывать внутренние id.
     const master = await Master.findById(id);
     if (!master || !master.is_active || !master.user_is_active) {
       return next(new NotFoundError('Мастер не найден'));

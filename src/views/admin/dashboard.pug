@@ -3,8 +3,6 @@ extends ../layout
 block content
   h1 Панель администратора
 
-  //- Карточки со сводной статистикой: число категорий, услуг, мастеров,
-  //- клиентов, пользователей. Данные готовит adminController.dashboard.
   section.section
     .grid.cards.stats-row
       .card.stat-card
@@ -29,8 +27,6 @@ block content
       a.btn.btn-primary(href="/admin/services") Услуги и расписания
       a.btn.btn-secondary(href="/admin/reports") Отчёты
 
-  //- Форма создания пользователя (админ, мастер, клиент).
-  //- POST /api/admin/users — AJAX (обработчик в public/js/app.js).
   section.section
     h2 Создать пользователя
     form.form-row#form-create-user
@@ -48,9 +44,6 @@ block content
       input(name="photo_url" type="url" placeholder="URL фото мастера (опционально)" maxlength="512")
       button.btn.btn-primary(type="submit") Создать
 
-  //- Таблица пользователей с возможностью деактивировать.
-  //- Form action=/api/admin/users/:id/deactivate — запасной no-JS путь.
-  //- Полноценная AJAX-интеракция будет добавлена в задаче 19 (admin формы).
   section.section
     h2 Пользователи
     if !users.length
@@ -87,7 +80,6 @@ block content
                 else
                   button.btn.btn-link.activate-user(type="button" data-id=u.id) Активировать
 
-  //- Таблица мастеров со ссылками на управление услугами и расписаниями.
   section.section
     h2 Мастера
     if !masters.length

@@ -12,30 +12,6 @@ const MASTER_SEARCH_FIELDS = [
   'm.bio',
 ];
 
-/**
- * Модель профиля мастера. Таблица `masters` связана с `users` отношением
- * 1:0..1 с PK = user_id; идентификатором мастера служит user_id пользователя.
- * Для читаемости публичных API во всех выборках user_id переименован в `id`.
- *
- * Требования: 1.6, 4.6, 6.2.
- */
-
-/**
- * Возвращает список мастеров с JOIN users.
- *
- * По умолчанию (activeOnly = true) возвращает только мастеров, у которых
- * активна и учётка (users.is_active = 1), и профиль (masters.is_active = 1).
- * Это гарантирует, что деактивированные записи не утекают в публичные каталоги
- * (см. Property 5 в design.md).
- *
- * При activeOnly = false флаг masters.is_active игнорируется, но users.is_active
- * всё ещё обязателен: отключённый пользователь не должен попадать ни в какие
- * списки, включая админские (требование 1.7).
- *
- * @param {{ activeOnly?: boolean }} [opts]
- * @returns {Promise<Array<{ id: number, full_name: string,
- *          specialization: string|null, bio: string|null, is_active: boolean }>>}
- */
 async function list({ activeOnly = true, q = '' } = {}) {
   const trimmed = validateQuery(q);
   const filter = buildIlikeFilter(trimmed, MASTER_SEARCH_FIELDS);
@@ -63,13 +39,6 @@ async function list({ activeOnly = true, q = '' } = {}) {
   }));
 }
 
-/**
- * Возвращает одного мастера вместе с базовыми данными пользователя.
- * Возвращает `null`, если мастера с таким id нет.
- *
- * @param {number} id — идентификатор пользователя-мастера
- * @returns {Promise<object|null>}
- */
 async function findById(id) {
   const [rows] = await db.query(
     `SELECT m.user_id       AS id,
@@ -96,14 +65,6 @@ async function findById(id) {
   };
 }
 
-/**
- * Возвращает активных мастеров, оказывающих указанную услугу. Используется
- * на шаге «выбор мастера» в мастере записи (требование 6.2). Показываются
- * только мастера с активной учёткой и активным профилем.
- *
- * @param {number} serviceId
- * @returns {Promise<Array<object>>}
- */
 async function findByService(serviceId) {
   const [rows] = await db.query(
     `SELECT m.user_id       AS id,
@@ -127,15 +88,6 @@ async function findByService(serviceId) {
   }));
 }
 
-/**
- * Создаёт профиль мастера для существующего пользователя. Поля опциональны;
- * is_active инициализируется единицей (значение DEFAULT 1 в DDL).
- *
- * @param {number} userId
- * @param {{ specialization?: string|null, bio?: string|null, photo_url?: string|null }} [data]
- * @returns {Promise<{ user_id: number, specialization: string|null,
- *          bio: string|null, photo_url: string|null, is_active: boolean }>}
- */
 async function create(userId, { specialization = null, bio = null, photo_url = null } = {}) {
   await db.query(
     `INSERT INTO masters (user_id, specialization, bio, photo_url) VALUES (?, ?, ?, ?)`,
@@ -144,14 +96,6 @@ async function create(userId, { specialization = null, bio = null, photo_url = n
   return { user_id: userId, specialization, bio, photo_url, is_active: true };
 }
 
-/**
- * Частично обновляет профиль мастера. Допустимые поля: specialization, bio,
- * photo_url. Возвращает true, если строка была обновлена.
- *
- * @param {number} userId
- * @param {{ specialization?: string|null, bio?: string|null, photo_url?: string|null }} patch
- * @returns {Promise<boolean>}
- */
 async function updateProfile(userId, patch = {}) {
   const sets = [];
   const params = [];
@@ -176,17 +120,6 @@ async function updateProfile(userId, patch = {}) {
   return res.affectedRows > 0;
 }
 
-/**
- * Привязывает услугу к мастеру. Дубликаты (PRIMARY KEY master_id, service_id)
- * отлавливаются двумя способами: предварительным SELECT и обработкой
- * MySQL-кода ER_DUP_ENTRY на случай гонки. В обоих случаях бросается
- * `ConflictError` с машиночитаемым кодом `duplicate_master_service`
- * (Property 7 в design.md, требование 4.6).
- *
- * @param {number} masterId
- * @param {number} serviceId
- * @returns {Promise<{ master_id: number, service_id: number }>}
- */
 async function attachService(masterId, serviceId) {
   const [exists] = await db.query(
     `SELECT 1 FROM master_services WHERE master_id = ? AND service_id = ? LIMIT 1`,
@@ -215,14 +148,6 @@ async function attachService(masterId, serviceId) {
   return { master_id: masterId, service_id: serviceId };
 }
 
-/**
- * Снимает привязку услуги. Возвращает true, если строка была удалена, иначе
- * false (связи не существовало) — контроллер может отдать 404 в таком случае.
- *
- * @param {number} masterId
- * @param {number} serviceId
- * @returns {Promise<boolean>}
- */
 async function detachService(masterId, serviceId) {
   const [res] = await db.query(
     `DELETE FROM master_services WHERE master_id = ? AND service_id = ?`,
@@ -231,14 +156,6 @@ async function detachService(masterId, serviceId) {
   return res.affectedRows > 0;
 }
 
-/**
- * Возвращает активные услуги, оказываемые мастером. Неактивные услуги
- * (services.is_active = 0) скрываются, чтобы клиентский UI мастера записи
- * не показывал услуги, снятые с продажи.
- *
- * @param {number} masterId
- * @returns {Promise<Array<object>>}
- */
 async function listServices(masterId) {
   const [rows] = await db.query(
     `SELECT s.id,
@@ -258,14 +175,6 @@ async function listServices(masterId) {
   return rows;
 }
 
-/**
- * Включает или отключает профиль мастера. Деактивация скрывает мастера из
- * публичного каталога и из выборок `list()`/`findByService()` с activeOnly.
- *
- * @param {number} id — идентификатор пользователя-мастера
- * @param {boolean} isActive
- * @returns {Promise<void>}
- */
 async function setActive(id, isActive) {
   await db.query(
     `UPDATE masters SET is_active = ? WHERE user_id = ?`,

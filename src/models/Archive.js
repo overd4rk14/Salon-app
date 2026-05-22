@@ -1,49 +1,11 @@
 'use strict';
 
-/**
- * Модель архива записей. Реализует перенос завершённых/отменённых
- * записей за отчётный период в архивные таблицы и чтение ранее
- * сохранённых архивов.
- *
- * Контракт таблиц (см. scripts/schema.sql):
- *   archives(id, date_from DATE, date_to DATE, created_by,
- *            created_at, UNIQUE(date_from, date_to),
- *            CHECK date_from <= date_to);
- *   archived_appointments(id, archive_id, source_appointment_id BIGINT,
- *                         client_id, master_id, service_id,
- *                         start_at, end_at, status_before,
- *                         actual_price, payload JSON NOT NULL).
- *
- * Соответствие требованиям: 12.1, 12.2, 12.4.
- *
- * Пул инициализирован `dateStrings: true` и `decimalNumbers: true`,
- * поэтому DATE/DATETIME приходят строками, а DECIMAL — числом.
- */
-
 const { pool, withTransaction } = require('../config/db');
 const { ValidationError, ConflictError } = require('../errors');
 const { isIsoDate, isPositiveInt } = require('../utils/validators');
 
-// ---------------------------------------------------------------------------
-// create
-// ---------------------------------------------------------------------------
-
-/**
- * Создать архив за период [from, to]:
- *   1) валидация входных данных;
- *   2) поиск и блокировка пересекающихся архивов — при наличии 409;
- *   3) выборка `appointments` в статусах Completed/Cancelled за период;
- *   4) INSERT в `archives` и batch-INSERT в `archived_appointments`;
- *   5) UPDATE `appointments.status = 'Archived'` по снимку.
- *
- * Слоты не трогаем: для Completed они по-прежнему busy (история
- * посещений остаётся согласованной), для Cancelled — уже free.
- *
- * @param {{ from: string, to: string, createdBy: number }} params
- * @returns {Promise<object>} — результат findById(insertId).
- */
 async function create({ from, to, createdBy } = {}) {
-  // 1. Валидация
+
   const errors = {};
   if (!isIsoDate(from)) errors.date_from = 'invalid';
   if (!isIsoDate(to)) errors.date_to = 'invalid';
@@ -57,9 +19,7 @@ async function create({ from, to, createdBy } = {}) {
   }
 
   const archiveId = await withTransaction(async (conn) => {
-    // 2. Пересечение с существующими архивами: не пересекаются, если
-    //    один период целиком левее/правее другого. Блокируем найденные
-    //    строки, чтобы параллельные попытки архивации не проскакивали.
+
     const [overlaps] = await conn.query(
       `SELECT id, date_from, date_to
          FROM archives
@@ -74,8 +34,6 @@ async function create({ from, to, createdBy } = {}) {
       });
     }
 
-    // 3. Снимок записей для архивации. Блокируем строки, чтобы никто не
-    //    успел параллельно сменить им статус/перепланировать.
     const [appointments] = await conn.query(
       `SELECT id, client_id, master_id, service_id, start_at, end_at,
               status, actual_price, base_price, created_at, updated_at
@@ -86,7 +44,6 @@ async function create({ from, to, createdBy } = {}) {
       [from, to]
     );
 
-    // 4. Создаём запись архива.
     const [ins] = await conn.query(
       `INSERT INTO archives (date_from, date_to, created_by)
        VALUES (?, ?, ?)`,
@@ -94,8 +51,6 @@ async function create({ from, to, createdBy } = {}) {
     );
     const newArchiveId = ins.insertId;
 
-    // 5. Копируем записи в archived_appointments. Батч-INSERT работает и
-    //    для одной строки; при пустой выборке пропускаем INSERT и UPDATE.
     if (appointments.length > 0) {
       const rows = appointments.map((a) => [
         newArchiveId,
@@ -120,7 +75,6 @@ async function create({ from, to, createdBy } = {}) {
         [rows]
       );
 
-      // 6. Мягкая архивация исходных записей.
       const ids = appointments.map((a) => a.id);
       await conn.query(
         `UPDATE appointments
@@ -136,16 +90,6 @@ async function create({ from, to, createdBy } = {}) {
   return findById(archiveId);
 }
 
-// ---------------------------------------------------------------------------
-// findById
-// ---------------------------------------------------------------------------
-
-/**
- * Загрузить архив по id вместе с архивными записями.
- *
- * @param {number} id
- * @returns {Promise<object | null>}
- */
 async function findById(id) {
   const archiveId = Number(id);
   if (!isPositiveInt(archiveId)) return null;
@@ -200,16 +144,6 @@ async function findById(id) {
   };
 }
 
-// ---------------------------------------------------------------------------
-// list
-// ---------------------------------------------------------------------------
-
-/**
- * Последние 100 архивов с ФИО автора и числом снапшотов. Без items —
- * для сводной таблицы на странице `/admin/reports`.
- *
- * @returns {Promise<Array<object>>}
- */
 async function list() {
   const [rows] = await pool.query(
     `SELECT a.id, a.date_from, a.date_to, a.created_by, a.created_at,

@@ -1,15 +1,5 @@
 'use strict';
 
-/**
- * Проверка структурной целостности state machine записей. Не касается БД —
- * только константа `ALLOWED_TRANSITIONS` из модели Appointment. Тест
- * гарантирует, что при рефакторинге не случайно не «разблокируют»
- * недопустимый переход и не сломают терминальный статус.
- *
- * Соответствует требованиям 7.4, 8.1, 9.3, 12.3 и разделу «State machine»
- * документа design.md.
- */
-
 const { expect } = require('chai');
 const Appointment = require('../../src/models/Appointment');
 

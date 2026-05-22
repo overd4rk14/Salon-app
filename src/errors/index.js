@@ -1,28 +1,13 @@
 'use strict';
 
-/**
- * Доменные исключения приложения «Салон-парикмахерская».
- *
- * Каждый класс расширяет базовый `AppError`, который, в свою очередь, наследует
- * стандартный `Error`. Классы несут HTTP-статус, машиночитаемый код и
- * опциональные детали, чтобы глобальный обработчик `src/app.js` мог
- * единообразно формировать JSON-ответы для `/api/**` и Pug-страницы для
- * HTML-путей (см. раздел Error Handling в `design.md`).
- *
- * Соответствие требованиям: 13.3, 14.6, 16.4.
- */
-
 class AppError extends Error {
-  /**
-   * @param {string} message
-   * @param {{ status?: number, code?: string, details?: unknown }} [options]
-   */
+
   constructor(message, options = {}) {
     super(message);
     const { status = 500, code = 'internal_error', details } = options;
     this.name = 'AppError';
     this.httpStatus = status;
-    // Alias, чтобы можно было обращаться через .status без нарушения контракта.
+
     this.status = status;
     this.code = code;
     this.details = details;

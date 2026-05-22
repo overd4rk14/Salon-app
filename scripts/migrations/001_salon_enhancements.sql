@@ -1,20 +1,3 @@
--- =============================================================================
--- 001_salon_enhancements.sql
--- -----------------------------------------------------------------------------
--- Цель: довести существующую БД до состояния, описанного в
---   .kiro/specs/salon-enhancements/design.md  (раздел "Data Models").
---
--- СУБД: MySQL 8.0+. MySQL Server (в отличие от MariaDB) НЕ поддерживает
--- `ALTER TABLE ... ADD COLUMN IF NOT EXISTS`, поэтому идемпотентность для
--- ALTER реализована через PREPARE/EXECUTE с предварительной проверкой
--- наличия колонки в `information_schema.columns`.
---
--- При свежей установке (`npm run db:migrate`) все эти изменения уже есть в
--- `scripts/schema.sql` — миграция в этом случае просто становится no-op'ом.
--- Миграция полезна для уже развёрнутых баз без enhancements-дельты.
--- =============================================================================
-
--- ----- 1. service_categories.sort_order INT NOT NULL DEFAULT 0 ---------------
 SET @sql := (
   SELECT IF(
     COUNT(*) = 0,
@@ -30,7 +13,6 @@ PREPARE stmt FROM @sql;
 EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
--- ----- 2. services.image_url VARCHAR(512) NULL --------------------------------
 SET @sql := (
   SELECT IF(
     COUNT(*) = 0,
@@ -46,7 +28,6 @@ PREPARE stmt FROM @sql;
 EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
--- ----- 3. masters.photo_url VARCHAR(512) NULL ---------------------------------
 SET @sql := (
   SELECT IF(
     COUNT(*) = 0,
@@ -62,7 +43,6 @@ PREPARE stmt FROM @sql;
 EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
--- ----- 4. appointment_status_history (CREATE TABLE IF NOT EXISTS) -------------
 CREATE TABLE IF NOT EXISTS appointment_status_history (
     id INT AUTO_INCREMENT PRIMARY KEY,
     appointment_id INT NOT NULL,

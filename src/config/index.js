@@ -1,6 +1,5 @@
 'use strict';
 
-// Загружаем переменные окружения из .env до чтения process.env.*
 require('dotenv').config();
 
 const env = process.env.NODE_ENV || 'development';

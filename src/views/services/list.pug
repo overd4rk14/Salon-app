@@ -7,7 +7,7 @@ block content
       input(type="search" name="q" value=q placeholder="Поиск по названию/описанию/категории" maxlength="200")
       label
         | Категория:
-        |  
+        |
         select#category-filter(name="category_id" onchange="this.form.submit()")
           option(value="" selected=!selectedCategoryId) Все категории
           each c in categories

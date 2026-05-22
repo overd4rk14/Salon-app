@@ -1,23 +1,6 @@
 extends ../layout
 include ../partials/statusDropdown
 
-//- Кабинет мастера. Локали:
-//-   master         — профиль (full_name, specialization, email, phone);
-//-   activeGrouped  — массив { date: 'YYYY-MM-DD', items: [appointment, ...] }
-//-                    с активными записями мастера (Created/Confirmed/InService/
-//-                    Rescheduled), сгруппированными по датам и отсортированными
-//-                    по start_at ASC внутри группы;
-//-   history        — история (Completed/Cancelled/Archived), start_at DESC.
-//-
-//- Поля записи (из Appointment.listForMaster): id, start_at, end_at, status,
-//- base_price, actual_price, service_name, service_duration_min, client_name,
-//- client_phone.
-//-
-//- Для AJAX-обработчиков из public/js/app.js (задача 19.4) используются классы:
-//-   .confirm-btn[data-id data-status="Confirmed"] — Created/Rescheduled → Confirmed;
-//-   .start-btn[data-id data-status="InService"]   — Confirmed → InService;
-//-   .complete-form[data-id] с input[name=actual_price] — InService → Completed.
-
 block content
   - var STATUS_LABELS = { Created: 'Создана', Confirmed: 'Подтверждена', InService: 'В процессе', Completed: 'Выполнена', Cancelled: 'Отменена', Rescheduled: 'Перенесена', Archived: 'В архиве' };
   - function fmtTime(v){ return v ? String(v).slice(11, 16) : '—'; }

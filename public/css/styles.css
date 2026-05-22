@@ -1,4 +1,3 @@
-/* ===== Базовые стили АИС "Салон-парикмахерская" ===== */
 :root {
   --primary: #b9326b;
   --primary-dark: #861e4d;
@@ -33,7 +32,6 @@ p { margin: 0 0 8px; }
 
 .container { max-width: 1100px; margin: 0 auto; padding: 0 16px; }
 
-/* Header */
 .site-header {
   background: #fff;
   border-bottom: 1px solid var(--border);
@@ -50,7 +48,6 @@ p { margin: 0 0 8px; }
 .logout-form { display: inline; margin: 0; }
 .btn-link { background: none; border: none; color: var(--primary); cursor: pointer; padding: 6px 8px; font: inherit; }
 
-/* Footer */
 .site-footer {
   margin-top: 60px;
   padding: 20px 0;
@@ -59,7 +56,6 @@ p { margin: 0 0 8px; }
   background: #fff;
 }
 
-/* Hero */
 .hero {
   background: linear-gradient(135deg, #f9e3eb 0%, #f7d4c1 100%);
   padding: 56px 24px;
@@ -71,10 +67,8 @@ p { margin: 0 0 8px; }
 .hero .lead { color: var(--secondary); font-size: 18px; }
 .hero-cta { margin-top: 20px; display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
 
-/* Sections */
 .section { margin: 32px 0; }
 
-/* Buttons */
 .btn {
   display: inline-block;
   padding: 8px 16px;
@@ -96,7 +90,6 @@ p { margin: 0 0 8px; }
 .btn-link { color: var(--primary); background: transparent; padding: 4px 8px; }
 .btn-link:hover { text-decoration: underline; }
 
-/* Cards */
 .grid { display: grid; gap: 16px; }
 .cards { grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
 .card {
@@ -114,7 +107,6 @@ p { margin: 0 0 8px; }
 .duration { color: var(--muted); font-size: 14px; }
 .info-row { display: flex; gap: 18px; align-items: center; margin: 12px 0; }
 
-/* Auth card */
 .auth-card {
   max-width: 420px;
   margin: 40px auto;
@@ -132,7 +124,6 @@ p { margin: 0 0 8px; }
   font-size: 13px;
 }
 
-/* Form fields */
 .field { margin-bottom: 14px; display: flex; flex-direction: column; gap: 4px; }
 .field label { font-size: 14px; color: var(--secondary); }
 .field input, .field select, .field textarea, select, input[type="text"], input[type="email"], input[type="password"], input[type="date"], input[type="number"] {
@@ -148,12 +139,10 @@ p { margin: 0 0 8px; }
 .form-row > * { flex: 1 1 140px; }
 .form-row button { flex: 0 0 auto; }
 
-/* Alerts */
 .alert { padding: 10px 14px; border-radius: 8px; margin-bottom: 12px; font-size: 14px; }
 .alert-error { background: #fdecec; color: var(--danger); border: 1px solid #f1bcbc; }
 .alert-success { background: #e7f3ec; color: var(--success); border: 1px solid #b9dac6; }
 
-/* Tables */
 .table { width: 100%; border-collapse: collapse; background: #fff; border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
 .table th, .table td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--border); font-size: 14px; vertical-align: middle; }
 .table th { background: #f6f7f9; font-weight: 600; }
@@ -161,7 +150,6 @@ p { margin: 0 0 8px; }
 .editable { cursor: pointer; }
 .editable:hover { background: #f3f5fa; }
 
-/* Status pills */
 .status { padding: 2px 8px; border-radius: 999px; font-size: 12px; background: #eee; color: #555; }
 .status-Created { background: #e8efff; color: #2e54b5; }
 .status-Confirmed { background: #e2f5e7; color: #2e8b57; }
@@ -171,7 +159,6 @@ p { margin: 0 0 8px; }
 .status-Rescheduled { background: #f0e8ff; color: #6c3eb6; }
 .status-Archived { background: #ecedef; color: #555; }
 
-/* Slots */
 .slots { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 .slot {
   border: 1px solid var(--border);
@@ -186,18 +173,15 @@ p { margin: 0 0 8px; }
 .slot.selected { background: var(--primary); color: #fff; border-color: var(--primary); }
 .slot.disabled { background: #f4f4f4; color: #aaa; cursor: not-allowed; text-decoration: line-through; }
 
-/* Stats */
 .stats-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; margin: 16px 0; }
 .stat-card { background: #fff; padding: 14px; border-radius: 10px; border: 1px solid var(--border); text-align: center; }
 .stat-card h3 { font-size: 13px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.4px; }
 .stat-card .big { font-size: 28px; font-weight: 700; color: var(--primary); margin: 0; }
 p.big { font-size: 28px; font-weight: 700; color: var(--primary); }
 
-/* Breadcrumbs */
 .breadcrumbs { color: var(--muted); margin: 8px 0 16px; font-size: 14px; }
 .breadcrumbs a { color: var(--muted); }
 
-/* Misc */
 .list { padding-left: 20px; }
 .master-actions { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
 .complete-form { display: inline-flex; gap: 4px; }
@@ -212,8 +196,6 @@ p.big { font-size: 28px; font-weight: 700; color: var(--primary); }
   .hero h1 { font-size: 26px; }
 }
 
-
-/* ===== Booking wizard (task 12.2) ===== */
 .booking-wizard { margin: 16px 0; }
 .booking-step { display: none; padding: 16px 0; border-top: 1px solid var(--border); }
 .booking-step.active { display: block; }
@@ -251,8 +233,6 @@ p.big { font-size: 28px; font-weight: 700; color: var(--primary); }
 .summary-list dd { margin: 0; font-weight: 500; }
 .booking-result { margin-top: 16px; }
 
-
-/* ===== Мультимедиа: картинки услуг и фото мастеров ===== */
 .card-image {
   display: block;
   width: 100%;
@@ -284,7 +264,6 @@ p.big { font-size: 28px; font-weight: 700; color: var(--primary); }
   margin: 0 0 16px;
 }
 
-/* ===== Поиск по таблицам и карточкам ===== */
 .search-bar {
   display: flex;
   gap: 8px;
@@ -300,11 +279,8 @@ p.big { font-size: 28px; font-weight: 700; color: var(--primary); }
   font-size: 14px;
 }
 
-/* Скрытый ряд таблицы / карточка по фильтру */
 .is-hidden { display: none !important; }
 
-
-/* ===== salon-enhancements styles ===== */
 .thumbnail {
   width: 48px;
   height: 48px;
